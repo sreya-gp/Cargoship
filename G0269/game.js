@@ -193,7 +193,12 @@
   }
 
   function completeLevel() {
+    if (!state.running || state.completed) return;
     const cfg = LEVEL_CONFIGS[state.level];
+    if (state.containersMoved < cfg.goalContainers) return;
+    if (Math.abs(state.ship.tilt) >= 1) return;
+    if (cfg.timeLimit !== null && state.timeLeft <= 0) return;
+
     state.running = false;
     state.completed = true;
     updateHud();
@@ -212,7 +217,9 @@
   }
 
   function endGame(reason) {
+    if (!state.running || state.completed) return;
     state.running = false;
+    state.completed = true;
     nextBtn.classList.add("hidden");
     overlayTitle.textContent = "CAPSIZED!";
     overlayDesc.textContent = `${reason} Final Score: ${Math.floor(state.score)} | Time: ${state.elapsedTime.toFixed(1)}s`;
