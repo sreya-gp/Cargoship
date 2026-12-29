@@ -33,6 +33,45 @@
     };
   }
 
+  function createInteractiveContainers() {
+    return [
+      {
+        id: "c1",
+        x: -22,
+        y: -26,
+        width: 24,
+        height: 18,
+        shape: "rect",
+        state: "idle",
+        weight: -0.4,
+        resetX: -22,
+        resetY: -26,
+        resetState: "idle"
+      },
+      {
+        id: "c2",
+        x: 22,
+        y: -26,
+        width: 24,
+        height: 18,
+        shape: "rect",
+        state: "idle",
+        weight: 0.4,
+        resetX: 22,
+        resetY: -26,
+        resetState: "idle"
+      }
+    ];
+  }
+
+  function resetInteractiveContainers(containers) {
+    for (const c of containers) {
+      c.x = c.resetX;
+      c.y = c.resetY;
+      c.state = c.resetState;
+    }
+  }
+
   const state = {
     running: false,
     score: 0,
@@ -40,6 +79,8 @@
     waterOffset: 0,
     firstInteractionDone: false,
     hazardsActive: false,
+    selectedContainerId: null,
+    deckContainers: createInteractiveContainers(),
     ship: {
       x: canvas.width / 2,
       y: canvas.height - 110,
@@ -61,6 +102,8 @@
     state.waterOffset = 0;
     state.firstInteractionDone = false;
     state.hazardsActive = false;
+    state.selectedContainerId = null;
+    resetInteractiveContainers(state.deckContainers);
     state.ship.x = canvas.width / 2;
     state.ship.vx = 0;
     state.ship.speed = 200;
@@ -229,12 +272,30 @@
     ctx.fillStyle = "#ecf0f1";
     ctx.fillRect(-20, ship.height / 2 - 28, 40, 20);
 
-    const cargoX = ship.cargoOffset * 16;
-    ctx.fillStyle = "#f39c12";
-    ctx.fillRect(cargoX - 18, -14, 36, 26);
-    ctx.strokeStyle = "#d35400";
-    ctx.lineWidth = 2;
-    ctx.strokeRect(cargoX - 18, -14, 36, 26);
+    // Draw interactive deck containers with distinct idle, selected, and completed states
+    for (const c of state.deckContainers) {
+      const drawX = c.x + ship.cargoOffset * 12;
+      const drawY = c.y;
+
+      ctx.save();
+      if (c.state === "selected") {
+        ctx.fillStyle = "#ffbe76";
+        ctx.strokeStyle = "#00e5ff";
+        ctx.lineWidth = 3;
+      } else if (c.state === "completed") {
+        ctx.fillStyle = "#2ecc71";
+        ctx.strokeStyle = "#ffffff";
+        ctx.lineWidth = 2;
+      } else {
+        ctx.fillStyle = "#f39c12";
+        ctx.strokeStyle = "#d35400";
+        ctx.lineWidth = 2;
+      }
+
+      ctx.fillRect(drawX - c.width / 2, drawY - c.height / 2, c.width, c.height);
+      ctx.strokeRect(drawX - c.width / 2, drawY - c.height / 2, c.width, c.height);
+      ctx.restore();
+    }
 
     ctx.restore();
   }
@@ -314,6 +375,21 @@
     const pt = mapPointerToCanvas(e.clientX, e.clientY);
     pointer.x = pt.x;
     pointer.y = pt.y;
+
+    // Check if player clicked an interactive deck container
+    const ship = state.ship;
+    const relX = pt.x - ship.x;
+    const relY = pt.y - ship.y;
+    for (const c of state.deckContainers) {
+      const cx = c.x + ship.cargoOffset * 12;
+      if (Math.abs(relX - cx) <= c.width / 2 + 6 && Math.abs(relY - c.y) <= c.height / 2 + 6) {
+        c.state = "selected";
+        state.selectedContainerId = c.id;
+        state.firstInteractionDone = true;
+      } else if (c.state === "selected") {
+        c.state = "completed";
+      }
+    }
   });
 
   canvas.addEventListener("pointermove", (e) => {
