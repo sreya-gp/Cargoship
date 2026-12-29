@@ -41,6 +41,7 @@
     }
   };
 
+  const prefersReducedMotion = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
   const keys = Object.create(null);
   let rafId = null;
   let lastTime = 0;
@@ -66,11 +67,13 @@
       {
         id: "c1",
         x: -22,
+        renderX: -22,
         y: -26,
         width: 24,
         height: 18,
         shape: "rect",
         state: "idle",
+        invalidTimer: 0,
         weight: -0.4,
         resetX: -22,
         resetY: -26,
@@ -79,11 +82,13 @@
       {
         id: "c2",
         x: 22,
+        renderX: 22,
         y: -26,
         width: 24,
         height: 18,
         shape: "rect",
         state: "idle",
+        invalidTimer: 0,
         weight: 0.4,
         resetX: 22,
         resetY: -26,
@@ -95,8 +100,10 @@
   function resetInteractiveContainers(containers) {
     for (const c of containers) {
       c.x = c.resetX;
+      c.renderX = c.resetX;
       c.y = c.resetY;
       c.state = c.resetState;
+      c.invalidTimer = 0;
     }
   }
 
@@ -120,6 +127,8 @@
       if (state.containersMoved >= LEVEL_CONFIGS[state.level].goalContainers) {
         completeLevel();
       }
+    } else {
+      active.invalidTimer = 0.25;
     }
   }
 
@@ -325,6 +334,15 @@
       return;
     }
 
+    for (const c of state.deckContainers) {
+      if (c.invalidTimer > 0) c.invalidTimer = Math.max(0, c.invalidTimer - dt);
+      if (prefersReducedMotion) {
+        c.renderX = c.x;
+      } else {
+        c.renderX += (c.x - c.renderX) * Math.min(1, 14 * dt);
+      }
+    }
+
     state.elapsedTime += dt;
     if (cfg.timeLimit !== null) {
       state.timeLeft -= dt;
@@ -438,20 +456,25 @@
     ctx.fillStyle = "#ecf0f1";
     ctx.fillRect(-20, ship.height / 2 - 28, 40, 20);
 
-    // Draw interactive deck containers with distinct idle, selected, and completed states
+    // Draw interactive deck containers with distinct idle, selected, completed, and invalid-cue states
     for (const c of state.deckContainers) {
-      const drawX = c.x + ship.cargoOffset * 12;
+      const shakeX = !prefersReducedMotion && c.invalidTimer > 0 ? Math.sin(c.invalidTimer * 60) * 3 : 0;
+      const drawX = c.renderX + ship.cargoOffset * 12 + shakeX;
       const drawY = c.y;
 
       ctx.save();
-      if (c.state === "selected") {
+      if (c.invalidTimer > 0) {
+        ctx.fillStyle = "#ff6b6b";
+        ctx.strokeStyle = "#ff4757";
+        ctx.lineWidth = 3;
+      } else if (c.state === "selected") {
         ctx.fillStyle = "#ffbe76";
         ctx.strokeStyle = "#00e5ff";
         ctx.lineWidth = 3;
       } else if (c.state === "completed") {
         ctx.fillStyle = "#2ecc71";
-        ctx.strokeStyle = "#ffffff";
-        ctx.lineWidth = 2;
+        ctx.strokeStyle = "#a3ffcb";
+        ctx.lineWidth = 3;
       } else {
         ctx.fillStyle = "#f39c12";
         ctx.strokeStyle = "#d35400";
