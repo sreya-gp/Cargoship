@@ -30,21 +30,27 @@
     </header>
 
     <main class="canvas-container">
-      <canvas id="gameCanvas" width="900" height="540"></canvas>
+      <canvas id="gameCanvas" width="960" height="540"></canvas>
 
       <div id="overlay" class="overlay">
         <h1 id="overlayTitle">CARGO SHIP RACER</h1>
         <p id="overlayDesc">
-          Race through the shipping lane! Use <strong>A / D</strong> or <strong>Left / Right</strong> to steer,
-          <strong>W / S</strong> or <strong>Up / Down</strong> to adjust speed, and
-          <strong>Q / E</strong> to shift containers left/right to keep the ship balanced.
+          Move containers while balancing ship stability! Steer with <strong>A / D</strong> or <strong>Left / Right</strong>,
+          adjust speed with <strong>W / S</strong> or <strong>Up / Down</strong>, and shift containers with <strong>Q / E</strong>
+          (or click/drag on the playfield).
         </p>
         <button id="startBtn" type="button">START RACE</button>
       </div>
     </main>
+
+    <footer class="instructions-bar">
+      <span class="instructions-text">
+        <strong>Controls:</strong> A/D or ←/→ Steer · W/S or ↑/↓ Speed · Q/E Shift Cargo · Pointer Drag to Steer/Balance
+      </span>
+      <button id="retryBtn" type="button" class="retry-btn">RETRY</button>
+    </footer>
   </div>
 
   <script src="game.js"></script>
 </body>
 </html>
-

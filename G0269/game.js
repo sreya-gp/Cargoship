@@ -3,6 +3,7 @@
   const ctx = canvas.getContext("2d");
 
   const startBtn = document.getElementById("startBtn");
+  const retryBtn = document.getElementById("retryBtn");
   const overlay = document.getElementById("overlay");
   const overlayTitle = document.getElementById("overlayTitle");
   const overlayDesc = document.getElementById("overlayDesc");
@@ -15,6 +16,22 @@
   const keys = Object.create(null);
   let rafId = null;
   let lastTime = 0;
+
+  const pointer = {
+    active: false,
+    x: canvas.width / 2,
+    y: canvas.height / 2
+  };
+
+  function mapPointerToCanvas(clientX, clientY) {
+    const rect = canvas.getBoundingClientRect();
+    const x = ((clientX - rect.left) / rect.width) * canvas.width;
+    const y = ((clientY - rect.top) / rect.height) * canvas.height;
+    return {
+      x: Math.max(0, Math.min(canvas.width, x)),
+      y: Math.max(0, Math.min(canvas.height, y))
+    };
+  }
 
   const state = {
     running: false,
@@ -55,7 +72,7 @@
     state.running = false;
     overlayTitle.textContent = "CAPSIZED!";
     overlayDesc.textContent = `${reason} Final Score: ${Math.floor(state.score)} | Containers: ${state.containersMoved}`;
-    startBtn.textContent = "RACE AGAIN";
+    startBtn.textContent = "RETRY RACE";
     overlay.classList.remove("hidden");
   }
 
@@ -95,6 +112,13 @@
     let steer = 0;
     if (keys["ArrowLeft"] || keys["KeyA"]) steer -= 1;
     if (keys["ArrowRight"] || keys["KeyD"]) steer += 1;
+
+    if (pointer.active && steer === 0) {
+      const dx = pointer.x - ship.x;
+      if (Math.abs(dx) > 12) {
+        steer = Math.max(-1, Math.min(1, dx / 120));
+      }
+    }
 
     ship.vx = steer * 260;
     ship.x += ship.vx * dt;
@@ -256,9 +280,26 @@
     keys[e.code] = false;
   });
 
-  startBtn.addEventListener("click", () => {
-    resetGame();
+  canvas.addEventListener("pointerdown", (e) => {
+    pointer.active = true;
+    const pt = mapPointerToCanvas(e.clientX, e.clientY);
+    pointer.x = pt.x;
+    pointer.y = pt.y;
   });
+
+  canvas.addEventListener("pointermove", (e) => {
+    if (!pointer.active) return;
+    const pt = mapPointerToCanvas(e.clientX, e.clientY);
+    pointer.x = pt.x;
+    pointer.y = pt.y;
+  });
+
+  window.addEventListener("pointerup", () => {
+    pointer.active = false;
+  });
+
+  startBtn.addEventListener("click", resetGame);
+  retryBtn.addEventListener("click", resetGame);
 
   rafId = requestAnimationFrame(gameLoop);
 })();
