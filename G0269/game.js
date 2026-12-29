@@ -38,13 +38,15 @@
     score: 0,
     containersMoved: 0,
     waterOffset: 0,
+    firstInteractionDone: false,
+    hazardsActive: false,
     ship: {
       x: canvas.width / 2,
       y: canvas.height - 110,
       width: 78,
       height: 136,
       vx: 0,
-      speed: 220,
+      speed: 200,
       tilt: 0,
       cargoOffset: 0
     },
@@ -57,9 +59,11 @@
     state.score = 0;
     state.containersMoved = 0;
     state.waterOffset = 0;
+    state.firstInteractionDone = false;
+    state.hazardsActive = false;
     state.ship.x = canvas.width / 2;
     state.ship.vx = 0;
-    state.ship.speed = 220;
+    state.ship.speed = 200;
     state.ship.tilt = 0;
     state.ship.cargoOffset = 0;
     state.items = [];
@@ -77,16 +81,16 @@
   }
 
   function spawnItem() {
-    const isContainer = Math.random() < 0.65;
+    const isContainer = !state.hazardsActive || Math.random() < 0.65;
     const lanePadding = 90;
     const x = lanePadding + Math.random() * (canvas.width - lanePadding * 2);
     state.items.push({
       type: isContainer ? "container" : "buoy",
       x,
       y: -40,
-      width: isContainer ? 34 : 26,
-      height: isContainer ? 24 : 26,
-      color: isContainer ? (Math.random() < 0.5 ? "#e67e22" : "#3498db") : "#e74c3c",
+      width: isContainer ? 36 : 26,
+      height: isContainer ? 26 : 26,
+      color: isContainer ? (Math.random() < 0.5 ? "#ff9f1a" : "#00d2d3") : "#ff4757",
       sideBias: Math.random() < 0.5 ? -0.22 : 0.22
     });
   }
@@ -126,9 +130,11 @@
 
     if (keys["KeyQ"]) {
       ship.cargoOffset = Math.max(-1, ship.cargoOffset - 1.4 * dt);
+      state.firstInteractionDone = true;
     }
     if (keys["KeyE"]) {
       ship.cargoOffset = Math.min(1, ship.cargoOffset + 1.4 * dt);
+      state.firstInteractionDone = true;
     }
 
     const waveForce = Math.sin(state.waterOffset * 0.025) * 0.12;
@@ -162,6 +168,7 @@
         if (item.type === "container") {
           state.containersMoved += 1;
           state.score += 50;
+          state.firstInteractionDone = true;
           ship.cargoOffset = Math.max(-1, Math.min(1, ship.cargoOffset + item.sideBias));
         } else {
           endGame("You hit a warning buoy!");
@@ -254,10 +261,32 @@
     }
   }
 
+  function drawHint() {
+    if (!state.running || state.firstInteractionDone) return;
+    ctx.save();
+    ctx.fillStyle = "rgba(7, 19, 31, 0.82)";
+    ctx.strokeStyle = "#f39c12";
+    ctx.lineWidth = 2;
+    const boxW = 460;
+    const boxH = 42;
+    const boxX = (canvas.width - boxW) / 2;
+    const boxY = 22;
+    ctx.fillRect(boxX, boxY, boxW, boxH);
+    ctx.strokeRect(boxX, boxY, boxW, boxH);
+
+    ctx.fillStyle = "#ffffff";
+    ctx.font = "bold 14px Segoe UI, sans-serif";
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.fillText("Hint: Press Q / E to balance cargo, or steer into a container!", canvas.width / 2, boxY + boxH / 2);
+    ctx.restore();
+  }
+
   function render() {
     drawWater();
     drawItems();
     drawShip();
+    drawHint();
   }
 
   function gameLoop(timestamp) {
