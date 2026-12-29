@@ -28,8 +28,8 @@
       height: 136,
       vx: 0,
       speed: 220,
-      tilt: 0, // -1 (left capsize) to +1 (right capsize)
-      cargoOffset: 0 // -1 (left) to +1 (right)
+      tilt: 0,
+      cargoOffset: 0
     },
     items: [],
     spawnTimer: 0
@@ -85,7 +85,6 @@
   function update(dt) {
     const ship = state.ship;
 
-    // Speed control
     if (keys["ArrowUp"] || keys["KeyW"]) {
       ship.speed = Math.min(420, ship.speed + 180 * dt);
     }
@@ -93,7 +92,6 @@
       ship.speed = Math.max(120, ship.speed - 180 * dt);
     }
 
-    // Steering
     let steer = 0;
     if (keys["ArrowLeft"] || keys["KeyA"]) steer -= 1;
     if (keys["ArrowRight"] || keys["KeyD"]) steer += 1;
@@ -102,7 +100,6 @@
     ship.x += ship.vx * dt;
     ship.x = Math.max(ship.width / 2 + 24, Math.min(canvas.width - ship.width / 2 - 24, ship.x));
 
-    // Shift containers left/right to balance ship
     if (keys["KeyQ"]) {
       ship.cargoOffset = Math.max(-1, ship.cargoOffset - 1.4 * dt);
     }
@@ -110,7 +107,6 @@
       ship.cargoOffset = Math.min(1, ship.cargoOffset + 1.4 * dt);
     }
 
-    // Stability physics: steering + cargo offset + gentle wave sway
     const waveForce = Math.sin(state.waterOffset * 0.025) * 0.12;
     const steerForce = steer * 0.35;
     ship.tilt += (ship.cargoOffset * 0.9 + steerForce + waveForce) * dt;
@@ -175,7 +171,6 @@
       ctx.stroke();
     }
 
-    // Shipping lane markers
     ctx.fillStyle = "#16466d";
     ctx.fillRect(14, 0, 10, canvas.height);
     ctx.fillRect(canvas.width - 24, 0, 10, canvas.height);
@@ -187,7 +182,6 @@
     ctx.translate(ship.x, ship.y);
     ctx.rotate(ship.tilt * 0.18);
 
-    // Hull
     ctx.fillStyle = "#c0392b";
     ctx.beginPath();
     ctx.moveTo(0, -ship.height / 2);
@@ -198,15 +192,12 @@
     ctx.closePath();
     ctx.fill();
 
-    // Deck
     ctx.fillStyle = "#2c3e50";
     ctx.fillRect(-ship.width / 2 + 8, -ship.height / 4 + 8, ship.width - 16, ship.height * 0.62);
 
-    // Bridge
     ctx.fillStyle = "#ecf0f1";
     ctx.fillRect(-20, ship.height / 2 - 28, 40, 20);
 
-    // Movable cargo container on deck
     const cargoX = ship.cargoOffset * 16;
     ctx.fillStyle = "#f39c12";
     ctx.fillRect(cargoX - 18, -14, 36, 26);
@@ -269,6 +260,5 @@
     resetGame();
   });
 
-  // Single requestAnimationFrame loop
   rafId = requestAnimationFrame(gameLoop);
 })();
