@@ -679,7 +679,14 @@
 
   muteBtn.addEventListener("click", toggleMute);
   nextBtn.addEventListener("click", () => { ensureAudioContext(); startLevel(2); });
-  startBtn.addEventListener("click", () => { ensureAudioContext(); resetGame(); });
+  startBtn.addEventListener("click", () => {
+    ensureAudioContext();
+    if (state.level === 2 && state.completed) {
+      startLevel(1);
+    } else {
+      resetGame();
+    }
+  });
   retryBtn.addEventListener("click", () => { ensureAudioContext(); resetGame(); });
 
   rafId = requestAnimationFrame(gameLoop);
