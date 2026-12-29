@@ -10,8 +10,11 @@
 
   const scoreEl = document.getElementById("scoreValue");
   const containerEl = document.getElementById("containerValue");
+  const timeEl = document.getElementById("timeValue");
   const speedEl = document.getElementById("speedValue");
   const stabilityMarker = document.getElementById("stabilityMarker");
+
+  const GOAL_CONTAINERS = 5;
 
   const keys = Object.create(null);
   let rafId = null;
@@ -89,6 +92,9 @@
         }
       }
       updateHud();
+      if (state.containersMoved >= GOAL_CONTAINERS) {
+        completeLevel();
+      }
     }
   }
 
@@ -101,7 +107,9 @@
 
   const state = {
     running: false,
+    completed: false,
     score: 0,
+    elapsedTime: 0,
     containersMoved: 0,
     waterOffset: 0,
     firstInteractionDone: false,
@@ -124,7 +132,9 @@
 
   function resetGame() {
     state.running = true;
+    state.completed = false;
     state.score = 0;
+    state.elapsedTime = 0;
     state.containersMoved = 0;
     state.waterOffset = 0;
     state.firstInteractionDone = false;
@@ -142,10 +152,20 @@
     updateHud();
   }
 
+  function completeLevel() {
+    state.running = false;
+    state.completed = true;
+    updateHud();
+    overlayTitle.textContent = "LEVEL 1 COMPLETE!";
+    overlayDesc.textContent = `Goal reached (${state.containersMoved}/${GOAL_CONTAINERS} containers)! Score: ${Math.floor(state.score)} | Time: ${state.elapsedTime.toFixed(1)}s`;
+    startBtn.textContent = "PLAY AGAIN";
+    overlay.classList.remove("hidden");
+  }
+
   function endGame(reason) {
     state.running = false;
     overlayTitle.textContent = "CAPSIZED!";
-    overlayDesc.textContent = `${reason} Final Score: ${Math.floor(state.score)} | Containers: ${state.containersMoved}`;
+    overlayDesc.textContent = `${reason} Final Score: ${Math.floor(state.score)} | Time: ${state.elapsedTime.toFixed(1)}s`;
     startBtn.textContent = "RETRY RACE";
     overlay.classList.remove("hidden");
   }
@@ -167,7 +187,8 @@
 
   function updateHud() {
     scoreEl.textContent = Math.floor(state.score);
-    containerEl.textContent = state.containersMoved;
+    containerEl.textContent = `${Math.min(state.containersMoved, GOAL_CONTAINERS)} / ${GOAL_CONTAINERS}`;
+    timeEl.textContent = `${state.elapsedTime.toFixed(1)}s`;
     speedEl.textContent = `${Math.round(state.ship.speed / 10)} kt`;
     const pct = Math.max(0, Math.min(100, 50 + state.ship.tilt * 50));
     stabilityMarker.style.left = `${pct}%`;
@@ -224,6 +245,7 @@
       return;
     }
 
+    state.elapsedTime += dt;
     state.waterOffset += ship.speed * dt;
     state.score += (ship.speed / 25) * dt;
 
@@ -254,6 +276,11 @@
           state.score += 50;
           state.firstInteractionDone = true;
           ship.cargoOffset = Math.max(-1, Math.min(1, ship.cargoOffset + item.sideBias));
+          if (state.containersMoved >= GOAL_CONTAINERS) {
+            state.items.splice(i, 1);
+            completeLevel();
+            return;
+          }
         } else {
           endGame("You hit a warning buoy!");
           return;
