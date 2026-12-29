@@ -33,6 +33,10 @@
       timeLimit: 45,
       laneMargin: 75,
       shiftingLane: true,
+      shiftCycleSeconds: 6.0,
+      shiftWarningSeconds: 1.5,
+      shiftActiveEndSeconds: 4.5,
+      shiftAmplitude: 55,
       waveMultiplier: 1.6
     }
   };
@@ -265,13 +269,14 @@
 
     const cfg = LEVEL_CONFIGS[state.level];
     if (cfg.shiftingLane) {
-      const cycle = state.elapsedTime % 6.0;
-      if (cycle < 1.5) {
+      const cycle = state.elapsedTime % cfg.shiftCycleSeconds;
+      if (cycle < cfg.shiftWarningSeconds) {
         state.stagePhase = "warning";
         state.laneShift = 0;
-      } else if (cycle < 4.5) {
+      } else if (cycle < cfg.shiftActiveEndSeconds) {
         state.stagePhase = "active";
-        state.laneShift = Math.sin((cycle - 1.5) * (Math.PI / 1.5)) * 55;
+        const activeDuration = cfg.shiftActiveEndSeconds - cfg.shiftWarningSeconds;
+        state.laneShift = Math.sin((cycle - cfg.shiftWarningSeconds) * (Math.PI / (activeDuration / 2))) * cfg.shiftAmplitude;
       } else {
         state.stagePhase = "recovery";
         state.laneShift = 0;
