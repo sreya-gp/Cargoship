@@ -136,6 +136,7 @@
     containersMoved: 0,
     waterOffset: 0,
     laneShift: 0,
+    stagePhase: "idle",
     firstInteractionDone: false,
     hazardsActive: false,
     selectedContainerId: null,
@@ -166,6 +167,7 @@
     state.containersMoved = 0;
     state.waterOffset = 0;
     state.laneShift = 0;
+    state.stagePhase = "idle";
     state.firstInteractionDone = cfg.level > 1;
     state.hazardsActive = cfg.hazardsActive;
     state.selectedContainerId = null;
@@ -262,7 +264,22 @@
     }
 
     const cfg = LEVEL_CONFIGS[state.level];
-    state.laneShift = cfg.shiftingLane ? Math.sin(state.elapsedTime * 0.9) * 45 : 0;
+    if (cfg.shiftingLane) {
+      const cycle = state.elapsedTime % 6.0;
+      if (cycle < 1.5) {
+        state.stagePhase = "warning";
+        state.laneShift = 0;
+      } else if (cycle < 4.5) {
+        state.stagePhase = "active";
+        state.laneShift = Math.sin((cycle - 1.5) * (Math.PI / 1.5)) * 55;
+      } else {
+        state.stagePhase = "recovery";
+        state.laneShift = 0;
+      }
+    } else {
+      state.stagePhase = "idle";
+      state.laneShift = 0;
+    }
     const minX = cfg.laneMargin + state.laneShift + ship.width / 2;
     const maxX = canvas.width - cfg.laneMargin + state.laneShift - ship.width / 2;
 
@@ -376,7 +393,13 @@
     const cfg = LEVEL_CONFIGS[state.level];
     const leftWall = cfg.laneMargin + state.laneShift - 10;
     const rightWall = canvas.width - cfg.laneMargin + state.laneShift;
-    ctx.fillStyle = cfg.shiftingLane ? "#e67e22" : "#16466d";
+    let wallColor = "#16466d";
+    if (cfg.shiftingLane) {
+      if (state.stagePhase === "warning") wallColor = "#f1c40f";
+      else if (state.stagePhase === "active") wallColor = "#e74c3c";
+      else if (state.stagePhase === "recovery") wallColor = "#1abc9c";
+    }
+    ctx.fillStyle = wallColor;
     ctx.fillRect(leftWall, 0, 10, canvas.height);
     ctx.fillRect(rightWall, 0, 10, canvas.height);
   }
@@ -454,7 +477,20 @@
   }
 
   function drawHint() {
-    if (!state.running || state.firstInteractionDone) return;
+    if (!state.running) return;
+    if (LEVEL_CONFIGS[state.level].shiftingLane && state.stagePhase === "warning") {
+      ctx.save();
+      ctx.fillStyle = "rgba(241, 196, 15, 0.92)";
+      ctx.fillRect((canvas.width - 340) / 2, 22, 340, 36);
+      ctx.fillStyle = "#07131f";
+      ctx.font = "bold 14px Segoe UI, sans-serif";
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.fillText("WARNING: LANE SHIFTING SOON!", canvas.width / 2, 40);
+      ctx.restore();
+      return;
+    }
+    if (state.firstInteractionDone) return;
     ctx.save();
     ctx.fillStyle = "rgba(7, 19, 31, 0.82)";
     ctx.strokeStyle = "#f39c12";
