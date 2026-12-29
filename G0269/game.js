@@ -75,9 +75,17 @@
   function shiftSelectedContainer(dir) {
     const active = state.deckContainers.find((c) => c.id === state.selectedContainerId) || state.deckContainers[0];
     if (!active) return;
+    const prevX = active.x;
     active.x = Math.max(-28, Math.min(28, active.x + dir * 10));
-    active.state = "completed";
-    state.firstInteractionDone = true;
+    if (active.x !== prevX) {
+      active.state = "completed";
+      state.firstInteractionDone = true;
+      state.containersMoved += 1;
+      if (Math.abs(state.ship.tilt) < 0.7) {
+        state.score += 25;
+      }
+      updateHud();
+    }
   }
 
   function clearInputs() {
