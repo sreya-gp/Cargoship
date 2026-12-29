@@ -3,18 +3,39 @@
   const ctx = canvas.getContext("2d");
 
   const startBtn = document.getElementById("startBtn");
+  const nextBtn = document.getElementById("nextBtn");
   const retryBtn = document.getElementById("retryBtn");
   const overlay = document.getElementById("overlay");
   const overlayTitle = document.getElementById("overlayTitle");
   const overlayDesc = document.getElementById("overlayDesc");
 
+  const levelEl = document.getElementById("levelValue");
   const scoreEl = document.getElementById("scoreValue");
   const containerEl = document.getElementById("containerValue");
   const timeEl = document.getElementById("timeValue");
   const speedEl = document.getElementById("speedValue");
   const stabilityMarker = document.getElementById("stabilityMarker");
 
-  const GOAL_CONTAINERS = 5;
+  const LEVEL_CONFIGS = {
+    1: {
+      level: 1,
+      goalContainers: 5,
+      hazardsActive: false,
+      timeLimit: null,
+      laneMargin: 24,
+      shiftingLane: false,
+      waveMultiplier: 1
+    },
+    2: {
+      level: 2,
+      goalContainers: 8,
+      hazardsActive: true,
+      timeLimit: 45,
+      laneMargin: 75,
+      shiftingLane: true,
+      waveMultiplier: 1.6
+    }
+  };
 
   const keys = Object.create(null);
   let rafId = null;
@@ -92,7 +113,7 @@
         }
       }
       updateHud();
-      if (state.containersMoved >= GOAL_CONTAINERS) {
+      if (state.containersMoved >= LEVEL_CONFIGS[state.level].goalContainers) {
         completeLevel();
       }
     }
@@ -106,12 +127,15 @@
   }
 
   const state = {
+    level: 1,
     running: false,
     completed: false,
     score: 0,
     elapsedTime: 0,
+    timeLeft: 0,
     containersMoved: 0,
     waterOffset: 0,
+    laneShift: 0,
     firstInteractionDone: false,
     hazardsActive: false,
     selectedContainerId: null,
@@ -130,15 +154,20 @@
     spawnTimer: 0
   };
 
-  function resetGame() {
+  function startLevel(levelNum) {
+    const cfg = LEVEL_CONFIGS[levelNum] || LEVEL_CONFIGS[1];
+    clearInputs();
+    state.level = cfg.level;
     state.running = true;
     state.completed = false;
     state.score = 0;
     state.elapsedTime = 0;
+    state.timeLeft = cfg.timeLimit ?? 0;
     state.containersMoved = 0;
     state.waterOffset = 0;
-    state.firstInteractionDone = false;
-    state.hazardsActive = false;
+    state.laneShift = 0;
+    state.firstInteractionDone = cfg.level > 1;
+    state.hazardsActive = cfg.hazardsActive;
     state.selectedContainerId = null;
     resetInteractiveContainers(state.deckContainers);
     state.ship.x = canvas.width / 2;
@@ -148,25 +177,40 @@
     state.ship.cargoOffset = 0;
     state.items = [];
     state.spawnTimer = 0.6;
+    nextBtn.classList.add("hidden");
     overlay.classList.add("hidden");
     updateHud();
   }
 
+  function resetGame() {
+    startLevel(state.level);
+  }
+
   function completeLevel() {
+    const cfg = LEVEL_CONFIGS[state.level];
     state.running = false;
     state.completed = true;
     updateHud();
-    overlayTitle.textContent = "LEVEL 1 COMPLETE!";
-    overlayDesc.textContent = `Goal reached (${state.containersMoved}/${GOAL_CONTAINERS} containers)! Score: ${Math.floor(state.score)} | Time: ${state.elapsedTime.toFixed(1)}s`;
-    startBtn.textContent = "PLAY AGAIN";
+    if (state.level === 1) {
+      overlayTitle.textContent = "LEVEL 1 COMPLETE!";
+      overlayDesc.textContent = `Goal reached (${state.containersMoved}/${cfg.goalContainers} containers)! Score: ${Math.floor(state.score)} | Time: ${state.elapsedTime.toFixed(1)}s`;
+      startBtn.textContent = "REPLAY LEVEL 1";
+      nextBtn.classList.remove("hidden");
+    } else {
+      overlayTitle.textContent = "LEVEL 2 COMPLETE!";
+      overlayDesc.textContent = `Mastery achieved (${state.containersMoved}/${cfg.goalContainers} containers)! Score: ${Math.floor(state.score)}`;
+      startBtn.textContent = "PLAY AGAIN";
+      nextBtn.classList.add("hidden");
+    }
     overlay.classList.remove("hidden");
   }
 
   function endGame(reason) {
     state.running = false;
+    nextBtn.classList.add("hidden");
     overlayTitle.textContent = "CAPSIZED!";
     overlayDesc.textContent = `${reason} Final Score: ${Math.floor(state.score)} | Time: ${state.elapsedTime.toFixed(1)}s`;
-    startBtn.textContent = "RETRY RACE";
+    startBtn.textContent = "RETRY LEVEL";
     overlay.classList.remove("hidden");
   }
 
@@ -186,9 +230,11 @@
   }
 
   function updateHud() {
+    const cfg = LEVEL_CONFIGS[state.level];
+    levelEl.textContent = state.level;
     scoreEl.textContent = Math.floor(state.score);
-    containerEl.textContent = `${Math.min(state.containersMoved, GOAL_CONTAINERS)} / ${GOAL_CONTAINERS}`;
-    timeEl.textContent = `${state.elapsedTime.toFixed(1)}s`;
+    containerEl.textContent = `${Math.min(state.containersMoved, cfg.goalContainers)} / ${cfg.goalContainers}`;
+    timeEl.textContent = cfg.timeLimit !== null ? `${Math.max(0, state.timeLeft).toFixed(1)}s` : `${state.elapsedTime.toFixed(1)}s`;
     speedEl.textContent = `${Math.round(state.ship.speed / 10)} kt`;
     const pct = Math.max(0, Math.min(100, 50 + state.ship.tilt * 50));
     stabilityMarker.style.left = `${pct}%`;
@@ -215,9 +261,14 @@
       }
     }
 
+    const cfg = LEVEL_CONFIGS[state.level];
+    state.laneShift = cfg.shiftingLane ? Math.sin(state.elapsedTime * 0.9) * 45 : 0;
+    const minX = cfg.laneMargin + state.laneShift + ship.width / 2;
+    const maxX = canvas.width - cfg.laneMargin + state.laneShift - ship.width / 2;
+
     ship.vx = steer * 260;
     ship.x += ship.vx * dt;
-    ship.x = Math.max(ship.width / 2 + 24, Math.min(canvas.width - ship.width / 2 - 24, ship.x));
+    ship.x = Math.max(minX, Math.min(maxX, ship.x));
 
     if (keys["KeyQ"]) {
       ship.cargoOffset = Math.max(-1, ship.cargoOffset - 1.4 * dt);
@@ -234,7 +285,7 @@
       containerMoment += Math.abs(c.weight) * (c.x / 28);
     }
 
-    const waveForce = Math.sin(state.waterOffset * 0.025) * 0.12;
+    const waveForce = Math.sin(state.waterOffset * 0.025) * 0.12 * cfg.waveMultiplier;
     const steerForce = steer * 0.35;
     ship.tilt += (containerMoment * 0.85 + steerForce + waveForce) * dt;
     ship.tilt *= 1 - 0.35 * dt;
@@ -246,6 +297,15 @@
     }
 
     state.elapsedTime += dt;
+    if (cfg.timeLimit !== null) {
+      state.timeLeft -= dt;
+      if (state.timeLeft <= 0) {
+        state.timeLeft = 0;
+        updateHud();
+        endGame("Time ran out!");
+        return;
+      }
+    }
     state.waterOffset += ship.speed * dt;
     state.score += (ship.speed / 25) * dt;
 
@@ -276,7 +336,7 @@
           state.score += 50;
           state.firstInteractionDone = true;
           ship.cargoOffset = Math.max(-1, Math.min(1, ship.cargoOffset + item.sideBias));
-          if (state.containersMoved >= GOAL_CONTAINERS) {
+          if (state.containersMoved >= LEVEL_CONFIGS[state.level].goalContainers) {
             state.items.splice(i, 1);
             completeLevel();
             return;
@@ -313,9 +373,12 @@
       ctx.stroke();
     }
 
-    ctx.fillStyle = "#16466d";
-    ctx.fillRect(14, 0, 10, canvas.height);
-    ctx.fillRect(canvas.width - 24, 0, 10, canvas.height);
+    const cfg = LEVEL_CONFIGS[state.level];
+    const leftWall = cfg.laneMargin + state.laneShift - 10;
+    const rightWall = canvas.width - cfg.laneMargin + state.laneShift;
+    ctx.fillStyle = cfg.shiftingLane ? "#e67e22" : "#16466d";
+    ctx.fillRect(leftWall, 0, 10, canvas.height);
+    ctx.fillRect(rightWall, 0, 10, canvas.height);
   }
 
   function drawShip() {
@@ -489,6 +552,7 @@
     pointer.active = false;
   });
 
+  nextBtn.addEventListener("click", () => startLevel(2));
   startBtn.addEventListener("click", resetGame);
   retryBtn.addEventListener("click", resetGame);
 
