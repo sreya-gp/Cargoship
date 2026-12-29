@@ -73,16 +73,20 @@
   }
 
   function shiftSelectedContainer(dir) {
+    if (state.running !== true) return;
     const active = state.deckContainers.find((c) => c.id === state.selectedContainerId) || state.deckContainers[0];
     if (!active) return;
     const prevX = active.x;
     active.x = Math.max(-28, Math.min(28, active.x + dir * 10));
     if (active.x !== prevX) {
+      const wasCompleted = active.state === "completed";
       active.state = "completed";
       state.firstInteractionDone = true;
-      state.containersMoved += 1;
-      if (Math.abs(state.ship.tilt) < 0.7) {
-        state.score += 25;
+      if (!wasCompleted) {
+        state.containersMoved += 1;
+        if (Math.abs(state.ship.tilt) < 0.7) {
+          state.score += 25;
+        }
       }
       updateHud();
     }
@@ -233,10 +237,18 @@
       const item = state.items[i];
       item.y += ship.speed * dt;
 
-      const hitX = Math.abs(item.x - ship.x) < (ship.width + item.width) * 0.45;
-      const hitY = Math.abs(item.y - ship.y) < (ship.height + item.height) * 0.45;
+      const shipLeft = ship.x - ship.width / 2;
+      const shipRight = ship.x + ship.width / 2;
+      const shipTop = ship.y - ship.height / 2;
+      const shipBottom = ship.y + ship.height / 2;
+      const itemLeft = item.x - item.width / 2;
+      const itemRight = item.x + item.width / 2;
+      const itemTop = item.y - item.height / 2;
+      const itemBottom = item.y + item.height / 2;
 
-      if (hitX && hitY) {
+      const isContact = shipLeft < itemRight && shipRight > itemLeft && shipTop < itemBottom && shipBottom > itemTop;
+
+      if (isContact) {
         if (item.type === "container") {
           state.containersMoved += 1;
           state.score += 50;
