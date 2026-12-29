@@ -72,6 +72,21 @@
     }
   }
 
+  function shiftSelectedContainer(dir) {
+    const active = state.deckContainers.find((c) => c.id === state.selectedContainerId) || state.deckContainers[0];
+    if (!active) return;
+    active.x = Math.max(-28, Math.min(28, active.x + dir * 10));
+    active.state = "completed";
+    state.firstInteractionDone = true;
+  }
+
+  function clearInputs() {
+    for (const k in keys) {
+      delete keys[k];
+    }
+    pointer.active = false;
+  }
+
   const state = {
     running: false,
     score: 0,
@@ -180,9 +195,15 @@
       state.firstInteractionDone = true;
     }
 
+    // Calculate torque from each container's weight and distance from the centreline
+    let containerMoment = 0;
+    for (const c of state.deckContainers) {
+      containerMoment += Math.abs(c.weight) * (c.x / 28);
+    }
+
     const waveForce = Math.sin(state.waterOffset * 0.025) * 0.12;
     const steerForce = steer * 0.35;
-    ship.tilt += (ship.cargoOffset * 0.9 + steerForce + waveForce) * dt;
+    ship.tilt += (containerMoment * 0.85 + steerForce + waveForce) * dt;
     ship.tilt *= 1 - 0.35 * dt;
 
     if (Math.abs(ship.tilt) >= 1) {
@@ -363,12 +384,18 @@
   }
 
   window.addEventListener("keydown", (e) => {
+    if (!keys[e.code]) {
+      if (e.code === "KeyQ") shiftSelectedContainer(-1);
+      if (e.code === "KeyE") shiftSelectedContainer(1);
+    }
     keys[e.code] = true;
   });
 
   window.addEventListener("keyup", (e) => {
     keys[e.code] = false;
   });
+
+  window.addEventListener("blur", clearInputs);
 
   canvas.addEventListener("pointerdown", (e) => {
     pointer.active = true;
@@ -380,15 +407,23 @@
     const ship = state.ship;
     const relX = pt.x - ship.x;
     const relY = pt.y - ship.y;
+    let hitContainer = false;
     for (const c of state.deckContainers) {
       const cx = c.x + ship.cargoOffset * 12;
       if (Math.abs(relX - cx) <= c.width / 2 + 6 && Math.abs(relY - c.y) <= c.height / 2 + 6) {
         c.state = "selected";
         state.selectedContainerId = c.id;
         state.firstInteractionDone = true;
+        hitContainer = true;
       } else if (c.state === "selected") {
         c.state = "completed";
       }
+    }
+
+    // Map pointer click left/right of ship centreline to the same shift action as Q / E
+    if (!hitContainer && state.running) {
+      if (relX < -10) shiftSelectedContainer(-1);
+      else if (relX > 10) shiftSelectedContainer(1);
     }
   });
 
