@@ -5,6 +5,7 @@
   const startBtn = document.getElementById("startBtn");
   const nextBtn = document.getElementById("nextBtn");
   const retryBtn = document.getElementById("retryBtn");
+  const muteBtn = document.getElementById("muteBtn");
   const overlay = document.getElementById("overlay");
   const overlayTitle = document.getElementById("overlayTitle");
   const overlayDesc = document.getElementById("overlayDesc");
@@ -43,6 +44,50 @@
 
   const prefersReducedMotion = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
   const keys = Object.create(null);
+  let audioCtx = null;
+
+  function ensureAudioContext() {
+    if (!audioCtx) {
+      const Ctx = window.AudioContext || window.webkitAudioContext;
+      if (Ctx) audioCtx = new Ctx();
+    }
+    if (audioCtx && audioCtx.state === "suspended") {
+      audioCtx.resume();
+    }
+  }
+
+  function playTone(freq, duration, type = "sine", delay = 0, gainVal = 0.08) {
+    if (state.muted || !audioCtx) return;
+    const now = audioCtx.currentTime + delay;
+    const osc = audioCtx.createOscillator();
+    const gain = audioCtx.createGain();
+    osc.type = type;
+    osc.frequency.setValueAtTime(freq, now);
+    gain.gain.setValueAtTime(gainVal, now);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + duration);
+    osc.connect(gain);
+    gain.connect(audioCtx.destination);
+    osc.start(now);
+    osc.stop(now + duration);
+  }
+
+  function playValidCue() {
+    ensureAudioContext();
+    playTone(520, 0.07, "triangle", 0, 0.07);
+    playTone(680, 0.09, "triangle", 0.06, 0.07);
+  }
+
+  function playWarningCue() {
+    ensureAudioContext();
+    playTone(240, 0.16, "sawtooth", 0, 0.06);
+  }
+
+  function playCompleteCue() {
+    ensureAudioContext();
+    playTone(523.25, 0.12, "sine", 0, 0.08);
+    playTone(659.25, 0.12, "sine", 0.1, 0.08);
+    playTone(783.99, 0.2, "sine", 0.2, 0.09);
+  }
   let rafId = null;
   let lastTime = 0;
 
@@ -123,12 +168,14 @@
           state.score += 25;
         }
       }
+      playValidCue();
       updateHud();
       if (state.containersMoved >= LEVEL_CONFIGS[state.level].goalContainers) {
         completeLevel();
       }
     } else {
       active.invalidTimer = 0.25;
+      playWarningCue();
     }
   }
 
@@ -143,6 +190,7 @@
     level: 1,
     running: false,
     completed: false,
+    muted: false,
     score: 0,
     elapsedTime: 0,
     timeLeft: 0,
@@ -210,6 +258,7 @@
 
     state.running = false;
     state.completed = true;
+    playCompleteCue();
     updateHud();
     if (state.level === 1) {
       overlayTitle.textContent = "LEVEL 1 COMPLETE!";
@@ -623,9 +672,15 @@
     pointer.active = false;
   });
 
-  nextBtn.addEventListener("click", () => startLevel(2));
-  startBtn.addEventListener("click", resetGame);
-  retryBtn.addEventListener("click", resetGame);
+  function toggleMute() {
+    state.muted = !state.muted;
+    muteBtn.textContent = state.muted ? "UNMUTE" : "MUTE";
+  }
+
+  muteBtn.addEventListener("click", toggleMute);
+  nextBtn.addEventListener("click", () => { ensureAudioContext(); startLevel(2); });
+  startBtn.addEventListener("click", () => { ensureAudioContext(); resetGame(); });
+  retryBtn.addEventListener("click", () => { ensureAudioContext(); resetGame(); });
 
   rafId = requestAnimationFrame(gameLoop);
 })();
