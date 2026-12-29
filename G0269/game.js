@@ -432,6 +432,10 @@
 
   window.addEventListener("keydown", (e) => {
     if (!keys[e.code]) {
+      if (e.code === "KeyR") {
+        resetGame();
+        return;
+      }
       if (e.code === "KeyQ") shiftSelectedContainer(-1);
       if (e.code === "KeyE") shiftSelectedContainer(1);
     }
